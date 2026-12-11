@@ -1,0 +1,35 @@
+# The built app and release zips (build.sh and release.sh make them again)
+build/
+*.zip
+*.dmg
+
+# Mac folder clutter
+.DS_Store
+._*
+
+# Logs and checks from your own Mac (they show which apps you use)
+*.log
+dockcheck.txt
+
+# Screen recordings, screenshots and other uploads
+*.mov
+*.mp4
+*.gif
+Screenshot*.png
+Screen Recording*
+uploads/
+
+# MyDock backups (your personal setup)
+*.mydock
+
+# Signing keys: never upload these
+*.p12
+*.pem
+*.cer
+*.key
+
+# Editor and tool folders
+.claude/
+.vscode/
+.idea/
+*.xcuserstate
