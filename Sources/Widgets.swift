@@ -349,7 +349,15 @@ final class MusicWidget: ObservableObject {
         // just listen for that instead of asking every couple of seconds.
         let center = DistributedNotificationCenter.default()
         for name in ["com.spotify.client.PlaybackStateChanged", "com.apple.Music.playerInfo"] {
-            observers.append(center.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
+            observers.append(center.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] n in
+                // "Stopped" is also what a player says while it quits. Asking a quitting app anything
+                // makes macOS open it again, so leave it alone for a few seconds.
+                if (n.userInfo?["Player State"] as? String) == "Stopped" {
+                    let id = name.hasPrefix("com.spotify") ? "com.spotify.client" : "com.apple.Music"
+                    Self.quietUntil[id] = Date().addingTimeInterval(4)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) { self?.poll() }
+                    return
+                }
                 self?.poll()
             })
         }
@@ -374,8 +382,12 @@ final class MusicWidget: ObservableObject {
         observers = []
     }
 
+    /// Players that just stopped (maybe quitting) aren't asked anything until this time.
+    private static var quietUntil: [String: Date] = [:]
+
     private static func isRunning(_ id: String) -> Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty
+        if (quietUntil[id] ?? .distantPast) > Date() { return false }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: id).contains { !$0.isTerminated }
     }
 
     /// Runs a little AppleScript. macOS asks once if MyDock may control the player.
@@ -396,12 +408,16 @@ final class MusicWidget: ObservableObject {
             var best: (id: String, state: String, title: String, artist: String, art: String)? = nil
             for id in running {
                 let artPart = id == "com.spotify.client" ? " & linefeed & (artwork url of current track)" : ""
+                // "if ... is running" never opens the app, even if it quits a moment before this runs
                 let script = """
-                tell application id "\(id)"
-                    set s to player state as string
-                    if s is "stopped" then return s
-                    return s & linefeed & (name of current track) & linefeed & (artist of current track)\(artPart)
-                end tell
+                if application id "\(id)" is running then
+                    tell application id "\(id)"
+                        set s to player state as string
+                        if s is "stopped" then return s
+                        return s & linefeed & (name of current track) & linefeed & (artist of current track)\(artPart)
+                    end tell
+                end if
+                return "stopped"
                 """
                 guard let text = Self.run(script)?.stringValue else { continue }
                 let parts = text.components(separatedBy: "\n")
@@ -440,7 +456,7 @@ final class MusicWidget: ObservableObject {
             }.resume()
         } else {
             queue.async { [weak self] in
-                let data = Self.run("tell application id \"com.apple.Music\" to get raw data of artwork 1 of current track")?.data
+                let data = Self.run("if application id \"com.apple.Music\" is running then tell application id \"com.apple.Music\" to get raw data of artwork 1 of current track")?.data
                 let image = data.flatMap(NSImage.init(data:))
                 DispatchQueue.main.async { if self?.lastArtworkKey == key { self?.artwork = image } }
             }
