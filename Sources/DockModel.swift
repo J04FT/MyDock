@@ -652,5 +652,10 @@ final class DockModel: ObservableObject {
     }
 
     func hide(_ item: DockItem) { runningApp(item)?.hide() }
-    func quit(_ item: DockItem) { runningApp(item)?.terminate() }
+    func quit(_ item: DockItem) {
+        let app = runningApp(item)
+        MusicWidget.playerIsQuitting(app?.bundleIdentifier)
+        launching.remove(item.id)
+        app?.terminate()
+    }
 }

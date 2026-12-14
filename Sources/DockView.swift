@@ -15,7 +15,7 @@ struct TileFrameKey: PreferenceKey {
 /// Looks you can pick from the menu bar.
 enum DockAppearance: String, CaseIterable {
     case native, clearLiquid, clearGlass, frosted
-    case smoked, tinted, gradient, solidDark, solidLight, outline, neon, minimal
+    case realGlass, smoked, tinted, gradient, solidDark, solidLight, outline, neon, minimal
     /// Apple Dock sizes/spacing and pointer-style labels
     var tahoeLayout: Bool { self == .native || self == .clearLiquid }
     var title: String {
@@ -24,6 +24,7 @@ enum DockAppearance: String, CaseIterable {
         case .clearLiquid: return "Clear Liquid Glass"
         case .clearGlass: return "Frosted Glass"
         case .frosted: return "Classic Blur"
+        case .realGlass: return "Real Glass"
         case .smoked: return "Smoked Glass"
         case .tinted: return "Tinted Glass"
         case .gradient: return "Gradient"
@@ -847,7 +848,7 @@ struct DockView: View {
             if case .item(let item) = slot, item.kind != .divider { return t * widthFactor(item) + 4 + ui.iconSpacing } else { return 13 }
         }
         var x = (width - bases.reduce(0, +)) / 2
-        let maxScale = max(model.largeSize, t) / t
+        let maxScale = max(1, model.largeSize / max(t, 1))
         let range = (t + 4) * CGFloat(ui.magnifyRange)
         let a = ui.magnifyAmount
         let amount = a * a * (3 - 2 * a)   // ease in and out
@@ -1649,6 +1650,14 @@ struct DockBackground: View {
     private var extraBar: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         switch appearance {
+        case .realGlass:
+            // The glass from MyNotch: Apple's clear Liquid Glass in its dark style, with a fine edge
+            GlassBackground(style: .clearLiquid, cornerRadius: cornerRadius, dark: true)
+                .overlay(
+                    shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.06), Color.white.opacity(0.18)],
+                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .allowsHitTesting(false)
+                )
         case .smoked:
             GlassBackground(style: .frosted, cornerRadius: cornerRadius)
                 .overlay(shape.fill(Color.black.opacity(0.45)))
@@ -1765,6 +1774,7 @@ struct GlassBackground: NSViewRepresentable {
     var variant: Int = -1
     var scrim = false
     var subdued = false
+    var dark = false        // Real Glass: always the dark glass, like MyNotch
 
     /// Apple's hidden glass settings. Each one is only used if it really
     /// exists on this Mac, so a missing one is skipped instead of crashing.
@@ -1792,6 +1802,7 @@ struct GlassBackground: NSViewRepresentable {
             let glass = NSGlassEffectView()
             glass.cornerRadius = cornerRadius
             if style == .clearLiquid { glass.style = .clear }
+            if dark { glass.appearance = NSAppearance(named: .darkAqua) }
             if variant >= 0 {
                 Self.applyHidden(to: glass, key: "variant", value: variant)
                 Self.applyHidden(to: glass, key: "scrimState", value: scrim ? 1 : 0)

@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     static let displayVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
     /// The build number. Goes up by one with every update, so the updater and backups
     /// can tell builds apart. Keep it the same as CFBundleVersion in Info.plist.
-    static let version = 111
+    static let version = 112
     /// "1.0 (build 111)", for the About page and update messages.
     static var versionText: String { "\(displayVersion) (build \(version))" }
 
@@ -670,14 +670,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         } else {
             let t = ui.fittedTile(model: model, widgets: widgets)
             let biggest = model.magnification ? max(model.largeSize, t) : t
-            let reach = biggest + 30
+            let reach = max(biggest + 30, dockReach() + 10)
             let outside: Bool
             switch ui.position {
             case .bottom: outside = p.y > panel.frame.minY + reach
             case .left: outside = p.x > panel.frame.minX + reach
             case .right: outside = p.x < panel.frame.maxX - reach
             }
-            let away = outside && !ui.hovering && ui.openStack == nil && !previews.model.mouseInside
+            // A scroll or middle-click on an icon counts as using the dock, so it stays up.
+            let justGestured = Date().timeIntervalSince(GestureMonitors.shared.lastAction) < 2.0
+            let away = outside && !justGestured && !ui.hovering && ui.openStack == nil && !previews.model.mouseInside
             if away {
                 if awaySince == nil {
                     awaySince = now

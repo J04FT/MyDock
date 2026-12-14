@@ -1,4 +1,5 @@
 import SwiftUI
+import ServiceManagement
 import AppKit
 import UniformTypeIdentifiers
 
@@ -229,6 +230,7 @@ extension DockAppearance {
         case .clearLiquid: return "Apple's clear Liquid Glass. Shows the most of your wallpaper."
         case .clearGlass: return "Regular Liquid Glass, a little more frosted."
         case .frosted: return "The blurred look from before macOS Tahoe."
+        case .realGlass: return "The same clear, dark Liquid Glass as MyNotch."
         case .smoked: return "Dark, see-through glass."
         case .tinted: return "Glass tinted with your Mac's accent colour."
         case .gradient: return "A bold colour gradient."
@@ -418,8 +420,31 @@ struct SettingsView: View {
         .padding(.vertical, 2)
     }
 
+    /// "Open at login": MyDock starts by itself when you log in to your Mac.
+    private var openAtLoginRow: some View {
+        Toggle(isOn: Binding(
+            get: { SMAppService.mainApp.status == .enabled },
+            set: { on in
+                do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
+                catch { NSLog("MyDock: open at login failed: \(error)") }
+                app.objectWillChange.send()
+            })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Open at login").font(.callout.weight(.medium))
+                Text(SMAppService.mainApp.status == .requiresApproval
+                     ? "Allow MyDock in System Settings > General > Login Items."
+                     : "MyDock starts by itself when you log in to your Mac.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .toggleStyle(.switch)
+    }
+
     private var generalForm: some View {
         Form {
+            Section {
+                openAtLoginRow
+            }
             Section {
                 statusCard
             }

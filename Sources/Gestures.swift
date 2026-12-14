@@ -11,6 +11,8 @@ final class GestureMonitors {
     var middle: Any?
     /// When the last scroll did something, so one swipe only does one thing.
     var lastScroll = Date.distantPast
+    /// When any gesture last touched the dock (it keeps the dock showing for a moment).
+    var lastAction = Date.distantPast
 }
 
 extension AppDelegate {
@@ -21,9 +23,11 @@ extension AppDelegate {
                   let item = self.appItem(at: event), let bid = item.bundleID,
                   let app = NSRunningApplication.runningApplications(withBundleIdentifier: bid).first else { return event }
             // "Up" means the fingers or wheel moving up, whichever way natural scrolling is set.
+            GestureMonitors.shared.lastAction = Date()
             let dy = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
             guard abs(dy) > 2, Date().timeIntervalSince(g.lastScroll) > 0.6 else { return nil }
             g.lastScroll = Date()
+            g.lastAction = Date()
             if dy > 0 {
                 app.unhide()
                 NSApp.yieldActivation(to: app)
@@ -36,6 +40,7 @@ extension AppDelegate {
         g.middle = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseDown]) { [weak self] event in
             guard let self, self.ui.middleQuitOn, event.buttonNumber == 2, event.window === self.panel,
                   let item = self.appItem(at: event), item.bundleID != "com.apple.finder" else { return event }
+            GestureMonitors.shared.lastAction = Date()
             self.model.quit(item)
             return nil
         }

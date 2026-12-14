@@ -99,7 +99,7 @@ extension AppDelegate {
             }
             if !isFinder {
                 menu.addItem(.separator())
-                let quit = ActionItem("Quit") { running.terminate() }
+                let quit = ActionItem("Quit") { MusicWidget.playerIsQuitting(running.bundleIdentifier); running.terminate() }
                 quit.keyEquivalentModifierMask = []
                 let force = ActionItem("Force Quit") { running.forceTerminate() }
                 force.keyEquivalentModifierMask = .option

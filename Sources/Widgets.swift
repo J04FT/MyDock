@@ -364,7 +364,8 @@ final class MusicWidget: ObservableObject {
         // Players opening or quitting.
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                self?.poll()
+                // Wait a moment so a closing player is not asked anything (that can reopen it).
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self?.poll() }
             })
         }
         // A slow safety check.
@@ -384,6 +385,12 @@ final class MusicWidget: ObservableObject {
 
     /// Players that just stopped (maybe quitting) aren't asked anything until this time.
     private static var quietUntil: [String: Date] = [:]
+
+    /// Call when the user quits a player on purpose, so nothing here ever opens it again.
+    static func playerIsQuitting(_ id: String?) {
+        guard let id, players.contains(id) else { return }
+        quietUntil[id] = Date().addingTimeInterval(8)
+    }
 
     private static func isRunning(_ id: String) -> Bool {
         if (quietUntil[id] ?? .distantPast) > Date() { return false }
@@ -466,7 +473,9 @@ final class MusicWidget: ObservableObject {
     func send(_ command: String) {
         guard let id = playerID else { return }
         queue.async { [weak self] in
-            _ = Self.run("tell application id \"\(id)\" to \(command)")
+            // Never "tell" a player that is closed or closing: that makes macOS open it again.
+            guard Self.isRunning(id) else { DispatchQueue.main.async { self?.poll() }; return }
+            _ = Self.run("if application id \"\(id)\" is running then tell application id \"\(id)\" to \(command)")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.poll() }
         }
     }
