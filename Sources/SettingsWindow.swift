@@ -82,12 +82,12 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return "use mydock on off turn apple dock hide auto-hide automatically menu bar icon start login backup restore export import file update updates rebuild build check version"
         case .features: return "features on off switch turn enable disable widgets collections previews badges recent drop box shelf dividers names magnification auto-hide sounds sound effects icon pack icons animated background shimmer update click hide scroll gesture middle quit fade hidden"
         case .presets: return "preset look theme save style apple neon minimal clear"
-        case .appearance: return "look glass corner round roundness shine edge colour color dot line mark spacing fill padding style animated background shimmer glow flow icon pack custom icons pictures"
-        case .size: return "size big small icon magnification magnify grow zoom"
+        case .appearance: return "look glass liquid liquid glass mynotch clear tinted tint frosted lively corner round roundness shine edge colour color dot line mark spacing fill padding style animated background shimmer glow flow icon pack custom icons pictures app icons icon style mono tinted clear dim"
+        case .size: return "size big small icon magnification magnify grow zoom preview video demo"
         case .position: return "position left right bottom screen display monitor folder fan list grid stack display as"
         case .behaviour: return "hide show delay animation bounce launch speed names labels tail pointer arrow bubble window previews recent apps minimise sounds sound effects volume"
         case .collections: return "collection group apps folder smart category games open all"
-        case .widgets: return "widget music spotify timer stopwatch calendar events weather system stats cpu battery"
+        case .widgets: return "widget music spotify timer stopwatch calendar events weather system stats cpu battery popup style styled glass line art bold poster minimal click play pause next song scrubber air quality humidity hourly upcoming events"
         case .about: return "about version credit j04ft help"
         }
     }
@@ -127,11 +127,11 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .features: return "Switch each extra on or off. Its settings only show while it's on."
         case .presets: return "Switch to a whole look in one click, or save your own."
         case .position: return "Which edge and screen the dock sits on, and how folders open."
-        case .appearance: return "Choose the dock's look and how the icons sit in it."
+        case .appearance: return "Choose the dock's look, its glass, its icons and how they sit in it."
         case .size: return "How big the icons are, and how much they grow under the pointer."
         case .behaviour: return "How the dock hides, shows, grows and bounces. The preview plays it out."
         case .collections: return "Groups of apps that share one spot in the dock."
-        case .widgets: return "Little live tiles in the dock: music, timer, calendar, weather and more."
+        case .widgets: return "Little live tiles in the dock: music, timer, calendar, weather and more. Pick their design, popup style and what a click does."
         case .about: return "What MyDock can do, and who made it."
         }
     }
@@ -230,7 +230,7 @@ extension DockAppearance {
         case .clearLiquid: return "Apple's clear Liquid Glass. Shows the most of your wallpaper."
         case .clearGlass: return "Regular Liquid Glass, a little more frosted."
         case .frosted: return "The blurred look from before macOS Tahoe."
-        case .realGlass: return "The same clear, dark Liquid Glass as MyNotch."
+        case .realGlass: return "Apple's clear Liquid Glass, the same glass as MyNotch. Make it Clear, Tinted or Frosted below."
         case .smoked: return "Dark, see-through glass."
         case .tinted: return "Glass tinted with your Mac's accent colour."
         case .gradient: return "A bold colour gradient."
@@ -471,6 +471,16 @@ struct SettingsView: View {
                 }
             }
             Section {
+                whatsNewRow("drop.fill", .cyan, "Liquid Glass",
+                            "The dock now uses the same Liquid Glass as MyNotch, without the black. Make it Clear, Tinted or Frosted in Appearance > Dock glass.")
+                whatsNewRow("app.badge.fill", .pink, "Ready-made icon styles",
+                            "Make every dock icon Mono, Tinted, Clear or Dim in Appearance > App icons.")
+                whatsNewRow("plus.magnifyingglass", .indigo, "Magnification preview",
+                            "Size & Magnification now plays a moving preview, so you see the change as you move the sliders.")
+                whatsNewRow("rectangle.inset.filled.on.rectangle", .purple, "Richer widget popups",
+                            "Music has a song scrubber, Up Next groups events by day, and Weather shows hours, air quality and humidity. Pick a popup style in Customise…: Match widget, Styled, Glass, Line art, Bold, Poster or Minimal.")
+                whatsNewRow("hand.tap.fill", .orange, "Widget clicks",
+                            "Choose what clicking each widget does, like Play/Pause for music. Widgets > Customise… > Click.")
                 whatsNewRow("scribble.variable", .teal, "Line art widgets",
                             "One bold line drawing, like a mountain for the weather, with the live info on top. Choose the line thickness, ends and tile in Customise.")
                 whatsNewRow("rectangle.3.group.fill", .indigo, "Designs for wide widgets, and a simpler Widgets page",
@@ -601,7 +611,7 @@ struct SettingsView: View {
                 }
                 featureGroup {
                     featureRow("Widgets", "Live tiles: music, timer, calendar, weather and stats.",
-                               "square.grid.3x1.below.line.grid.1x2", .pink, ["Add, remove and arrange them in Settings > Widgets.", "Click a widget to open it, or right-click it and choose Customise…"], $ui.widgetsOn)
+                               "square.grid.3x1.below.line.grid.1x2", .pink, ["Add, remove and arrange them in Settings > Widgets.", "Right-click a widget and choose Customise… to pick its design, popup style and what a click does."], $ui.widgetsOn)
                     featureRow("App Collections", "Groups of apps sharing one spot in the dock.",
                                "square.grid.2x2", .purple, ["Make one in Settings > Collections, then pick its apps.", "Drag an app onto a collection in the dock to add it."], $ui.collectionsOn)
                     featureRow("Drop Box", "Hold a dragged file over Finder to park it for later.",
@@ -781,7 +791,10 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             pageHeader(page)
             Group {
-                if page == .behaviour {
+                if page == .size {
+                    MagnifyPreview(model: model, ui: ui,
+                                   turnOn: { app.setDockSetting("magnification", NSNumber(value: true)) })
+                } else if page == .behaviour {
                     BehaviourPreview(model: model, ui: ui, anim: nav.animator, autoHide: app.autoHide,
                                      turnOnMagnification: { app.setDockSetting("magnification", NSNumber(value: true)) })
                 } else {
@@ -1032,15 +1045,19 @@ struct SettingsView: View {
             } footer: {
                 Text(ui.appearance.detail).foregroundStyle(.secondary)
             }
+            if ui.appearance == .realGlass {
+                liquidGlassSection
+            }
             if ui.animatedBgOn {
                 animatedBackgroundSection
             }
+            IconStyleSettings(model: model)
             if ui.iconPacksOn {
                 IconPackSettings(model: model)
             }
             Section {
                 Button("Reset Appearance to Defaults") {
-                    app.setAppearance(.native)
+                    app.setAppearance(.realGlass)
                     ui.resetAppearance()
                 }
             }
@@ -1724,10 +1741,11 @@ struct SettingsView: View {
                         .padding(.top, 4)
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                    aboutCard("sparkles", .blue, "12 looks", "Liquid Glass that matches macOS, plus neon, tinted and more.")
+                    aboutCard("drop.fill", .cyan, "Liquid Glass", "The same glass as MyNotch: clear, tinted or frosted.")
+                    aboutCard("sparkles", .blue, "12 more looks", "The Apple Dock look, plus neon, tinted and more.")
                     aboutCard("person.crop.square", .pink, "Presets", "Switch looks in one click, or save your whole dock.")
                     aboutCard("macwindow.on.rectangle", .orange, "Window previews", "Hover an app to see, close or minimise its windows.")
-                    aboutCard("music.note", .red, "Widgets", "Music, timer, calendar, weather and stats.")
+                    aboutCard("music.note", .red, "Widgets", "Music, timer, calendar, weather and stats, with rich popups in your style.")
                     aboutCard("square.grid.2x2.fill", .purple, "App Collections", "Groups of apps in one spot.")
                     aboutCard("folder.fill", .cyan, "Folders your way", "Open folders as a grid, fan or list.")
                     aboutCard("tray.fill", .brown, "Drop Box", "Park files on Finder and drag them out later.")
@@ -1735,7 +1753,7 @@ struct SettingsView: View {
                     Group {
                     aboutCard("wand.and.stars", .indigo, "Smart collections", "Collections that fill themselves with every game or tool you have.")
                     aboutCard("cursorarrow.click.2", .blue, "Clicks & gestures", "Click to hide, scroll on icons, middle-click to quit.")
-                    aboutCard("photo.on.rectangle.angled", .pink, "Icon packs", "Your own pictures for any app, only in MyDock.")
+                    aboutCard("photo.on.rectangle.angled", .pink, "Icon styles & packs", "Mono, tinted, clear or dim icons, or your own pictures.")
                     aboutCard("sparkles.rectangle.stack", .purple, "Animated backgrounds", "Shimmer, flowing colours or a drifting glow.")
                     }
                 }
@@ -2151,6 +2169,8 @@ private struct WeatherOptions: View {
             }
             .pickerStyle(.segmented)
             Stepper("Days in the forecast: \(w.daysShown)", value: $w.daysShown, in: 1...6)
+            Toggle("Show the next few hours", isOn: $w.showHourly)
+            Toggle("Show air quality and humidity", isOn: $w.showDetails)
         }
     }
 }
@@ -2309,7 +2329,13 @@ struct WidgetEditorSheet: View {
                             WeatherTownField(w: center.weather, nav: nav)
                         }
                     }
-                    card("Popup", "What opens when you click the widget.") {
+                    card("Click", "What happens when you click the widget. Right-click > Open always opens the popup.") {
+                        WidgetClickOption(kind: kind, center: center)
+                    }
+                    card("Popup style", "How the popup looks. Match widget follows the design you picked above.") {
+                        PopupStyleOption(kind: kind)
+                    }
+                    card("Popup", "What the popup shows.") {
                         WidgetOptionsView(kind: kind, center: center)
                     }
                 }
@@ -2401,5 +2427,80 @@ private struct WeatherTownField: View {
             WeatherPlaceLabel(w: w)
         }
         .onAppear { nav.cityDraft = w.city }
+    }
+}
+
+// MARK: Appearance > Dock glass (only for the Liquid Glass look)
+extension SettingsView {
+    var liquidGlassSection: some View {
+        Section {
+            HStack {
+                Picker("Glass", selection: $ui.liquidLook) {
+                    ForEach(LiquidLook.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                resetArrow(ui.liquidLook != .clear) { ui.liquidLook = .clear }
+            }
+            if ui.liquidLook == .tinted {
+                LabeledContent("Tint colour") {
+                    HStack(spacing: 8) {
+                        ForEach(LiquidTint.swatches.indices, id: \.self) { i in
+                            liquidSwatch(LiquidTint.swatches[i].id, LiquidTint.swatches[i].name,
+                                         Color(nsColor: LiquidTint.swatches[i].colour))
+                        }
+                        Divider().frame(height: 18)
+                        liquidSwatch("wallpaper", "From your wallpaper", nil)
+                        liquidSwatch("custom", "Pick your own colour", nil)
+                    }
+                }
+                if ui.liquidTint == "custom" {
+                    ColorPicker("Your colour",
+                                selection: Binding(get: { Color(nsColor: ui.customTintColour) },
+                                                   set: { ui.customTintColour = NSColor($0) }),
+                                supportsOpacity: false)
+                }
+                slider("Tint strength", $ui.liquidTintStrength, 0.1...0.9, "Faint", "Strong", step: 0.05, reset: 0.35,
+                       format: { "\(Int(($0 * 100).rounded()))%" })
+            }
+            slider("Edge shine", $ui.liquidShine, 0...1, "None", "Bright", step: 0.05, reset: 0.5,
+                   format: { abs($0 - 0.5) < 0.01 ? "Normal" : "\(Int(($0 * 100).rounded()))%" })
+            Toggle(isOn: $ui.livelyGlass) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Lively glass")
+                    Text("Draws the glass at full strength, like MyNotch. Turn off if the glass looks odd. Shows after the dock hides and comes back.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Dock glass")
+        } footer: {
+            Text(ui.liquidLook.detail + " The Glass slider in Layout makes it clearer or more solid.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func liquidSwatch(_ id: String, _ name: String, _ colour: Color?) -> some View {
+        let picked = ui.liquidTint == id
+        return Button { ui.liquidTint = id } label: {
+            ZStack {
+                if let colour {
+                    Circle().fill(colour)
+                } else if id == "wallpaper" {
+                    Circle().fill(AngularGradient(colors: [.red, .orange, .yellow, .green, .blue, .purple, .red],
+                                                  center: .center))
+                    Image(systemName: "photo").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                } else {
+                    Circle().fill(Color(nsColor: ui.customTintColour))
+                    Image(systemName: "eyedropper").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                }
+            }
+            .frame(width: 22, height: 22)
+            .overlay(Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1))
+            .overlay(Circle().strokeBorder(Color.accentColor, lineWidth: 2).padding(-3).opacity(picked ? 1 : 0))
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(name)
     }
 }

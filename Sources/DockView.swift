@@ -14,17 +14,17 @@ struct TileFrameKey: PreferenceKey {
 /// with just the Command Line Tools, no Xcode needed.
 /// Looks you can pick from the menu bar.
 enum DockAppearance: String, CaseIterable {
-    case native, clearLiquid, clearGlass, frosted
-    case realGlass, smoked, tinted, gradient, solidDark, solidLight, outline, neon, minimal
+    case realGlass, native, clearLiquid, clearGlass, frosted
+    case smoked, tinted, gradient, solidDark, solidLight, outline, neon, minimal
     /// Apple Dock sizes/spacing and pointer-style labels
-    var tahoeLayout: Bool { self == .native || self == .clearLiquid }
+    var tahoeLayout: Bool { self == .native || self == .clearLiquid || self == .realGlass }
     var title: String {
         switch self {
         case .native: return "Apple Dock"
         case .clearLiquid: return "Clear Liquid Glass"
         case .clearGlass: return "Frosted Glass"
         case .frosted: return "Classic Blur"
-        case .realGlass: return "Real Glass"
+        case .realGlass: return "Liquid Glass"
         case .smoked: return "Smoked Glass"
         case .tinted: return "Tinted Glass"
         case .gradient: return "Gradient"
@@ -229,7 +229,9 @@ final class DockUIState: ObservableObject {
         didSet { Self.defaults.set(wallpaperTintAmount, forKey: "wallpaperTintAmount") }
     }
     /// The wallpaper's main colour right now (worked out in WallpaperTint.swift).
-    @Published var wallpaperColour: NSColor? = nil
+    @Published var wallpaperColour: NSColor? = nil {
+        didSet { Self.lastWallpaperColour = wallpaperColour }
+    }
     /// Tint with a colour you pick instead of the wallpaper's (handy for black and white
     /// or animated wallpapers, where the wallpaper's colour is just grey).
     @Published var tintCustom: Bool = DockUIState.flag("tintCustom", false) {
@@ -323,6 +325,7 @@ final class DockUIState: ObservableObject {
         cornerRoundness = Self.nativeRoundness
         glassAmount = 0.5
         shineEdges = .topBottom
+        liquidLook = .clear; liquidTint = "blue"; liquidTintStrength = 0.35; liquidShine = 0.5
         bgMotion = .shimmer; bgPalette = .ocean; bgSpeed = 1; bgStrength = 0.35
     }
 
@@ -338,8 +341,7 @@ final class DockUIState: ObservableObject {
     /// Space below the open-app dots.
     var bottomPad: CGFloat { appearance.tahoeLayout ? max(1, barPadding - 4) : max(0, barPadding - 4) }
 
-    @Published var appearance: DockAppearance =
-        DockAppearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .native {
+    @Published var appearance: DockAppearance = DockUIState.startingAppearance() {
         didSet { UserDefaults.standard.set(appearance.rawValue, forKey: "appearance") }
     }
     /// Where the pointer is across the dock window (kept after it leaves, so icons shrink back smoothly).
@@ -535,7 +537,7 @@ final class DockUIState: ObservableObject {
     @Published var glassSubdued: Bool = UserDefaults.standard.bool(forKey: "glassSubdued") {
         didSet { UserDefaults.standard.set(glassSubdued, forKey: "glassSubdued") }
     }
-    var glassKey: String { "\(glassVariant)-\(glassScrim)-\(glassSubdued)" }
+    var glassKey: String { "\(glassVariant)-\(glassScrim)-\(glassSubdued)-\(liquidLook.rawValue)" }
     /// How see-through the dock and popups are (Settings > Appearance > Glass).
     @Published var glassAmount: CGFloat = CGFloat(DockUIState.number("glassAmount", 0.5)) {
         didSet { Self.defaults.set(Double(glassAmount), forKey: "glassAmount") }
@@ -546,6 +548,62 @@ final class DockUIState: ObservableObject {
         didSet { Self.defaults.set(shineEdges.rawValue, forKey: "shineEdges") }
     }
     static var currentShine: ShineEdges { ShineEdges(rawValue: UserDefaults.standard.integer(forKey: "shineEdges")) ?? .topBottom }
+
+    /// Liquid Glass (the glass from MyNotch) is the dock's look from build 113 on.
+    /// Switched to it once for everyone; you can still pick any other look afterwards.
+    static func startingAppearance() -> DockAppearance {
+        let d = UserDefaults.standard
+        if !d.bool(forKey: "liquidGlassDefault") {
+            d.set(true, forKey: "liquidGlassDefault")
+            d.set(DockAppearance.realGlass.rawValue, forKey: "appearance")
+            return .realGlass
+        }
+        return DockAppearance(rawValue: d.string(forKey: "appearance") ?? "") ?? .realGlass
+    }
+
+    // MARK: Liquid Glass choices (Settings > Appearance > Dock glass)
+    @Published var liquidLook: LiquidLook = LiquidLook(rawValue: UserDefaults.standard.string(forKey: "liquidLook") ?? "") ?? .clear {
+        didSet { Self.defaults.set(liquidLook.rawValue, forKey: "liquidLook") }
+    }
+    /// A swatch name ("blue"...), "wallpaper" or "custom".
+    @Published var liquidTint: String = UserDefaults.standard.string(forKey: "liquidTint") ?? "blue" {
+        didSet { Self.defaults.set(liquidTint, forKey: "liquidTint") }
+    }
+    @Published var liquidTintStrength: Double = DockUIState.number("liquidTintStrength", 0.35) {
+        didSet { Self.defaults.set(liquidTintStrength, forKey: "liquidTintStrength") }
+    }
+    @Published var liquidShine: Double = DockUIState.number("liquidShine", 0.5) {
+        didSet { Self.defaults.set(liquidShine, forKey: "liquidShine") }
+    }
+    /// Draws Liquid Glass at full strength, as if the dock were the focused window
+    /// (MyNotch found macOS only draws glass properly in the focused window). See DockPanel.
+    @Published var livelyGlass: Bool = DockUIState.flag("livelyGlass", true) {
+        didSet {
+            Self.defaults.set(livelyGlass, forKey: "livelyGlass")
+            for w in NSApp.windows where w is DockPanel { w.contentView?.needsDisplay = true }
+        }
+    }
+    /// The last wallpaper colour found, for popups that draw the glass on their own.
+    static var lastWallpaperColour: NSColor? = nil
+    var liquidTintColour: NSColor? { Self.tintColour(for: liquidTint, wallpaper: wallpaperColour, custom: customTintColour) }
+    static func tintColour(for id: String, wallpaper: NSColor?, custom: NSColor) -> NSColor? {
+        switch id {
+        case "wallpaper": return wallpaper
+        case "custom": return custom
+        default: return LiquidTint.colour(id)
+        }
+    }
+    var liquidStyle: LiquidStyle {
+        LiquidStyle(look: liquidLook, tint: liquidTintColour, strength: liquidTintStrength, shine: liquidShine)
+    }
+    static var currentLiquid: LiquidStyle {
+        let d = UserDefaults.standard
+        return LiquidStyle(look: LiquidLook(rawValue: d.string(forKey: "liquidLook") ?? "") ?? .clear,
+                           tint: tintColour(for: d.string(forKey: "liquidTint") ?? "blue",
+                                            wallpaper: lastWallpaperColour, custom: savedTintColour()),
+                           strength: number("liquidTintStrength", 0.35),
+                           shine: number("liquidShine", 0.5))
+    }
 
     var look: DockLook {
         // Minimal has no bar, but popups still need a background to be readable.
@@ -743,7 +801,7 @@ struct DockView: View {
                 .background(alignment: .bottom) {
                     DockBackground(appearance: ui.appearance, cornerRadius: barHeight * ui.cornerRoundness,
                                    variant: ui.glassVariant, scrim: ui.glassScrim, subdued: ui.glassSubdued,
-                           glass: ui.glassAmount, shine: ui.shineEdges)
+                           glass: ui.glassAmount, shine: ui.shineEdges, liquid: ui.liquidStyle)
                         .frame(height: barHeight)
                         .overlay {
                             // Wallpaper tint: a wash of your wallpaper's main colour.
@@ -1059,6 +1117,12 @@ struct DockView: View {
 
     private func tapped(_ item: DockItem) {
         guard !ui.justDragged, ui.dragID == nil else { return }
+        // A widget can do something else when clicked (Settings > Widgets > Customise… > Click).
+        if item.kind == .widget, let kind = WidgetKind(dockID: item.id), ui.openStack != item.id,
+           WidgetClicks.shared.perform(kind, center: widgets) {
+            ui.openStack = nil
+            return
+        }
         if item.kind == .collection || item.kind == .folder || item.kind == .widget {
             // Folders, collections and widgets open a popup above their icon, like Apple Dock stacks.
             ui.openStack = ui.openStack == item.id ? nil : item.id
@@ -1614,6 +1678,8 @@ struct DockBackground: View {
     var glass: CGFloat = DockUIState.currentGlass
     /// Where the glossy glass edge shines on the "Apple" look.
     var shine: ShineEdges = DockUIState.currentShine
+    /// How the Liquid Glass look is drawn (Clear, Tinted or Frosted).
+    var liquid: LiquidStyle = DockUIState.currentLiquid
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -1651,13 +1717,8 @@ struct DockBackground: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         switch appearance {
         case .realGlass:
-            // The glass from MyNotch: Apple's clear Liquid Glass in its dark style, with a fine edge
-            GlassBackground(style: .clearLiquid, cornerRadius: cornerRadius, dark: true)
-                .overlay(
-                    shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.06), Color.white.opacity(0.18)],
-                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                    .allowsHitTesting(false)
-                )
+            // The glass from MyNotch (LiquidGlass.swift), without its black
+            LiquidDockGlass(cornerRadius: cornerRadius, style: liquid)
         case .smoked:
             GlassBackground(style: .frosted, cornerRadius: cornerRadius)
                 .overlay(shape.fill(Color.black.opacity(0.45)))
@@ -1774,7 +1835,8 @@ struct GlassBackground: NSViewRepresentable {
     var variant: Int = -1
     var scrim = false
     var subdued = false
-    var dark = false        // Real Glass: always the dark glass, like MyNotch
+    var dark = false        // Liquid Glass: always the dark glass, like MyNotch
+    var tint: NSColor? = nil   // Liquid Glass, Tinted: Apple's own glass tint
 
     /// Apple's hidden glass settings. Each one is only used if it really
     /// exists on this Mac, so a missing one is skipped instead of crashing.
@@ -1801,8 +1863,9 @@ struct GlassBackground: NSViewRepresentable {
         if #available(macOS 26.0, *), style != .frosted {
             let glass = NSGlassEffectView()
             glass.cornerRadius = cornerRadius
-            if style == .clearLiquid { glass.style = .clear }
-            if dark { glass.appearance = NSAppearance(named: .darkAqua) }
+            if style == .clearLiquid || style == .realGlass { glass.style = .clear }
+            if dark || style == .realGlass { glass.appearance = NSAppearance(named: .darkAqua) }
+            if let tint { glass.tintColor = tint }
             if variant >= 0 {
                 Self.applyHidden(to: glass, key: "variant", value: variant)
                 Self.applyHidden(to: glass, key: "scrimState", value: scrim ? 1 : 0)
@@ -1825,6 +1888,7 @@ struct GlassBackground: NSViewRepresentable {
         // Only touch the glass when something really changed (redrawing glass is costly).
         if #available(macOS 26.0, *), let glass = view as? NSGlassEffectView {
             if glass.cornerRadius != cornerRadius { glass.cornerRadius = cornerRadius }
+            if glass.tintColor != tint { glass.tintColor = tint }
         } else if view.layer?.cornerRadius != cornerRadius {
             view.layer?.cornerRadius = cornerRadius
         }

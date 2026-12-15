@@ -317,6 +317,25 @@ final class MusicWidget: ObservableObject {
     /// The cover art's main colour, for the wide widget's background.
     @Published var artColor: NSColor? = nil
     @Published var playerID: String? = nil
+    /// How far into the song (seconds), when that was read, and how long the song is.
+    @Published var position: Double = 0
+    @Published var positionStamp = Date()
+    @Published var duration: Double = 0
+
+    /// Where the song is right now (counts on between checks while it plays).
+    func currentPosition(at now: Date = Date()) -> Double {
+        let p = isPlaying ? position + now.timeIntervalSince(positionStamp) : position
+        return duration > 0 ? min(max(0, p), duration) : max(0, p)
+    }
+
+    /// Jumps to a point in the song (0...1 of the way through).
+    func seek(to fraction: Double) {
+        guard duration > 0 else { return }
+        let target = duration * min(max(0, fraction), 1)
+        position = target
+        positionStamp = Date()
+        send("set player position to \(Int(target))")
+    }
 
     private static func averageColor(_ image: NSImage) -> NSColor? {
         guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
@@ -412,7 +431,7 @@ final class MusicWidget: ObservableObject {
             return
         }
         queue.async { [weak self] in
-            var best: (id: String, state: String, title: String, artist: String, art: String)? = nil
+            var best: (id: String, state: String, title: String, artist: String, art: String, pos: Double, len: Double)? = nil
             for id in running {
                 let artPart = id == "com.spotify.client" ? " & linefeed & (artwork url of current track)" : ""
                 // "if ... is running" never opens the app, even if it quits a moment before this runs
@@ -421,7 +440,7 @@ final class MusicWidget: ObservableObject {
                     tell application id "\(id)"
                         set s to player state as string
                         if s is "stopped" then return s
-                        return s & linefeed & (name of current track) & linefeed & (artist of current track)\(artPart)
+                        return s & linefeed & (name of current track) & linefeed & (artist of current track) & linefeed & (player position as string) & linefeed & (duration of current track as string)\(artPart)
                     end tell
                 end if
                 return "stopped"
@@ -429,8 +448,14 @@ final class MusicWidget: ObservableObject {
                 guard let text = Self.run(script)?.stringValue else { continue }
                 let parts = text.components(separatedBy: "\n")
                 guard parts.count >= 3 else { continue }
+                func number(_ i: Int) -> Double {
+                    guard parts.count > i else { return 0 }
+                    return Double(parts[i].replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) ?? 0
+                }
+                // Spotify gives the song's length in milliseconds, Music in seconds.
+                let len = id == "com.spotify.client" ? number(4) / 1000 : number(4)
                 let entry = (id: id, state: parts[0], title: parts[1], artist: parts[2],
-                             art: parts.count > 3 ? parts[3] : "")
+                             art: parts.count > 5 ? parts[5] : "", pos: number(3), len: len)
                 if entry.state == "playing" { best = entry; break }
                 if best == nil { best = entry }
             }
@@ -442,6 +467,9 @@ final class MusicWidget: ObservableObject {
                 if self.artist != b.artist { self.artist = b.artist }
                 let playing = b.state == "playing"
                 if self.isPlaying != playing { self.isPlaying = playing }
+                self.position = b.pos
+                self.positionStamp = Date()
+                if abs(self.duration - b.len) > 0.5 { self.duration = b.len }
                 self.loadArtwork(player: b.id, key: b.title + b.artist, url: b.art)
             }
         }
@@ -720,6 +748,46 @@ final class WeatherWidget: ObservableObject {
     @Published var isDay = true
     @Published var days: [Day] = []
     @Published var failed = false
+    /// For the big popup: feels like, humidity, air quality and the next few hours.
+    struct Hour: Identifiable {
+        let id: String
+        let label: String
+        let code: Int
+        let isDay: Bool
+        let temp: Double
+    }
+    @Published var feelsLike: Double? = nil
+    @Published var humidity: Double? = nil
+    /// European air quality index (0 = clean air, 100+ = very poor).
+    @Published var airQuality: Int? = nil
+    @Published var hours: [Hour] = []
+    /// What the popup shows (Settings > Widgets > Weather > Customise…).
+    @Published var showHourly: Bool = UserDefaults.standard.object(forKey: "weatherShowHourly") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showHourly, forKey: "weatherShowHourly") }
+    }
+    @Published var showDetails: Bool = UserDefaults.standard.object(forKey: "weatherShowDetails") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showDetails, forKey: "weatherShowDetails") }
+    }
+
+    static func airQualityName(_ aqi: Int) -> String {
+        switch aqi {
+        case ..<20: return "Good"
+        case ..<40: return "Fair"
+        case ..<60: return "Moderate"
+        case ..<80: return "Poor"
+        case ..<100: return "Very poor"
+        default: return "Extremely poor"
+        }
+    }
+    static func airQualityColour(_ aqi: Int) -> Color {
+        switch aqi {
+        case ..<20: return .green
+        case ..<40: return .mint
+        case ..<60: return .yellow
+        case ..<80: return .orange
+        default: return .red
+        }
+    }
 
     private var place: (lat: Double, lon: Double)? = nil
     private var poller: Timer?
@@ -769,7 +837,17 @@ final class WeatherWidget: ObservableObject {
     }
 
     private struct Forecast: Decodable {
-        struct Current: Decodable { let temperature_2m: Double; let weather_code: Int; let is_day: Int }
+        struct Current: Decodable {
+            let temperature_2m: Double; let weather_code: Int; let is_day: Int
+            let time: String?; let apparent_temperature: Double?; let relative_humidity_2m: Double?
+        }
+        struct Hourly: Decodable {
+            let time: [String]
+            let temperature_2m: [Double]
+            let weather_code: [Int]
+            let is_day: [Int]
+        }
+        let hourly: Hourly?
         struct Daily: Decodable {
             let time: [String]
             let weather_code: [Int]
@@ -829,13 +907,15 @@ final class WeatherWidget: ObservableObject {
         c.queryItems = [
             URLQueryItem(name: "latitude", value: String(lat)),
             URLQueryItem(name: "longitude", value: String(lon)),
-            URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day"),
+            URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m"),
+            URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,is_day"),
             URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min"),
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "forecast_days", value: "6"),
             URLQueryItem(name: "temperature_unit", value: useFahrenheit ? "fahrenheit" : "celsius"),
         ]
         guard let url = c.url else { return }
+        fetchAirQuality(lat: lat, lon: lon)
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             let forecast = data.flatMap { try? JSONDecoder().decode(Forecast.self, from: $0) }
             DispatchQueue.main.async {
@@ -845,6 +925,25 @@ final class WeatherWidget: ObservableObject {
                 self.temperature = f.current.temperature_2m
                 self.code = f.current.weather_code
                 self.isDay = f.current.is_day == 1
+                self.feelsLike = f.current.apparent_temperature
+                self.humidity = f.current.relative_humidity_2m
+                // The next few hours, every 3 hours from the next one.
+                var hourList: [Hour] = []
+                if let h = f.hourly, let now = f.current.time {
+                    let timeIn = DateFormatter()
+                    timeIn.dateFormat = "yyyy-MM-dd'T'HH:mm"
+                    let timeOut = DateFormatter()
+                    timeOut.dateFormat = "ha"
+                    let count = min(h.time.count, h.temperature_2m.count, h.weather_code.count, h.is_day.count)
+                    if let first = (0..<count).first(where: { h.time[$0] > now }) {
+                        for i in stride(from: first, to: count, by: 3).prefix(5) {
+                            let label = timeIn.date(from: h.time[i]).map { timeOut.string(from: $0) } ?? String(h.time[i].suffix(5))
+                            hourList.append(Hour(id: h.time[i], label: label, code: h.weather_code[i],
+                                                 isDay: h.is_day[i] == 1, temp: h.temperature_2m[i]))
+                        }
+                    }
+                }
+                self.hours = hourList
                 let parse = DateFormatter()
                 parse.dateFormat = "yyyy-MM-dd"
                 let show = DateFormatter()
@@ -858,6 +957,24 @@ final class WeatherWidget: ObservableObject {
                 }
                 self.days = list
             }
+        }.resume()
+    }
+
+    private struct AirResponse: Decodable {
+        struct Current: Decodable { let european_aqi: Double? }
+        let current: Current?
+    }
+
+    /// Air quality from Open-Meteo's free air quality service.
+    private func fetchAirQuality(lat: Double, lon: Double) {
+        var c = URLComponents(string: "https://air-quality-api.open-meteo.com/v1/air-quality")!
+        c.queryItems = [URLQueryItem(name: "latitude", value: String(lat)),
+                        URLQueryItem(name: "longitude", value: String(lon)),
+                        URLQueryItem(name: "current", value: "european_aqi")]
+        guard let url = c.url else { return }
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            let aqi = data.flatMap { try? JSONDecoder().decode(AirResponse.self, from: $0) }?.current?.european_aqi
+            DispatchQueue.main.async { self?.airQuality = aqi.map { Int($0.rounded()) } }
         }.resume()
     }
 

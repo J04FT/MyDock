@@ -31,6 +31,9 @@ final class Updater: ObservableObject {
 
     var folderName: String { folder.map { $0.path.replacingOccurrences(of: NSHomeDirectory(), with: "~") } ?? "Not found" }
 
+    /// Where downloaded copies get new versions
+    static let releasesURL = URL(string: "https://github.com/J04FT/MyDock/releases/latest")!
+
     /// Lets you point MyDock at its folder, if it can't find it.
     func chooseFolder() {
         let panel = NSOpenPanel()
@@ -193,11 +196,15 @@ final class Updater: ObservableObject {
         }
         let ready = check()
         if status == .noFolder {
-            alert.messageText = "Couldn't find your MyDock folder"
-            alert.informativeText = "Pick the folder that has build.sh in it."
+            // Downloaded from GitHub Releases (no code folder on this Mac): new versions come from Releases
+            alert.messageText = "Get the newest MyDock"
+            alert.informativeText = "You're on version \(AppDelegate.versionText). New versions are on MyDock's GitHub page.\n\nBuilt MyDock yourself from its code? Choose your MyDock folder instead."
+            alert.addButton(withTitle: "Open GitHub")
             alert.addButton(withTitle: "Choose Folder…")
             alert.addButton(withTitle: "Cancel")
-            if Self.run(alert) == .alertFirstButtonReturn { chooseFolder() }
+            let answer = Self.run(alert)
+            if answer == .alertFirstButtonReturn { NSWorkspace.shared.open(Updater.releasesURL) }
+            else if answer == .alertSecondButtonReturn { chooseFolder() }
             return
         }
         if ready {
@@ -223,6 +230,34 @@ struct UpdateSettings: View {
     @ObservedObject var updater = Updater.shared
 
     var body: some View {
+        if updater.folder == nil {
+            downloaded
+        } else {
+            built
+        }
+    }
+
+    /// Downloaded from GitHub Releases: there's no code folder on this Mac, so new versions come from Releases.
+    private var downloaded: some View {
+        Section {
+            LabeledContent("Version", value: AppDelegate.versionText)
+            HStack {
+                Text("New versions are on MyDock's GitHub page.").foregroundStyle(.secondary)
+                Spacer()
+                Button("Get the Newest Version") { NSWorkspace.shared.open(Updater.releasesURL) }
+            }
+        } header: {
+            Text("Updates")
+        } footer: {
+            HStack(spacing: 4) {
+                Text("Built MyDock yourself from its code?").foregroundStyle(.secondary)
+                Button("Find Your MyDock Folder…") { updater.chooseFolder() }.buttonStyle(.link)
+            }
+        }
+    }
+
+    /// Built from the code (build.sh remembers its folder): updates in one click.
+    private var built: some View {
         Section {
             LabeledContent("Version", value: AppDelegate.versionText)
             LabeledContent("MyDock folder") {

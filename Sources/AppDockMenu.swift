@@ -144,6 +144,11 @@ extension AppDelegate {
                 extras.addItem(ActionItem("Use Normal Icon") { IconPacks.shared.resetIcon(for: item) })
             }
         }
+        if IconStyler.shared.style != .normal && item.url.isFileURL {
+            let path = item.url.path
+            let kept = IconStyler.shared.isSkipped(path)
+            extras.addItem(ActionItem("Keep Normal Icon", checked: kept) { IconStyler.shared.setSkipped(path, !kept) })
+        }
         extras.addItem(ActionItem("MyDock Settings…") { [weak self] in self?.openSettings() })
         return menu
     }

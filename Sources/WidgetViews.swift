@@ -612,10 +612,10 @@ struct StatsTile: View {
 /// How big each widget's popup is.
 func widgetPanelSize(_ kind: WidgetKind) -> NSSize {
     switch kind {
-    case .music: return NSSize(width: 340, height: 160)
+    case .music: return NSSize(width: 330, height: 225)
     case .timer: return NSSize(width: 300, height: 290)
-    case .events: return NSSize(width: 320, height: 360)
-    case .weather: return NSSize(width: 300, height: 330)
+    case .events: return NSSize(width: 320, height: 400)
+    case .weather: return NSSize(width: 320, height: 450)
     case .stats: return NSSize(width: 300, height: 270)
     case .clock: return NSSize(width: 300, height: 330)
     case .battery: return NSSize(width: 280, height: 220)
@@ -634,6 +634,8 @@ struct PopupChrome<Content: View>: View {
     let look: DockLook
     /// Squeeze the contents to fit when there isn't room (widget popups).
     var squeezeToFit = false
+    /// The popup style (Styled, Glass, Line art…). Stacks keep the dock's look.
+    var skin = PopupSkin()
     /// Remembers how tall the contents want to be (made once per popup).
     @ObservedObject var fit = FitMeasure()
     @ViewBuilder let content: () -> Content
@@ -641,7 +643,9 @@ struct PopupChrome<Content: View>: View {
     var body: some View {
         GeometryReader { geo in
             VStack(spacing: 10) {
-                Text(title).font(.system(size: 15, weight: .semibold))
+                Text(title)
+                    .font(skin.style == .poster ? skin.text(20, bold: true) : skin.text(15, bold: true))
+                    .frame(maxWidth: .infinity, alignment: skin.style == .dock ? .center : .leading)
                 if squeezeToFit {
                     FitToSpace(fit: fit, content: content)
                 } else {
@@ -651,11 +655,10 @@ struct PopupChrome<Content: View>: View {
             }
             .padding(16)
             .frame(width: geo.size.width, height: geo.size.height)
-            .background(
-                DockBackground(appearance: look.appearance, cornerRadius: 24,
-                               variant: look.variant, scrim: look.scrim, subdued: look.subdued)
-            )
+            .background(PopupBackground(skin: skin, look: look))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .environment(\.popupSkin, skin)
+            .modifier(DarkUnless(off: skin.style == .dock))
             .modifier(PopupReveal(shown: state.shown, anchor: growFrom))
         }
     }
@@ -693,10 +696,10 @@ struct WidgetPanel: View {
 
     var body: some View {
         switch kind {
-        case .music: MusicPanel(m: center.music)
+        case .music: RichMusicPanel(m: center.music)
         case .timer: TimerPanel(t: center.timer)
-        case .events: EventsPanel(e: center.events)
-        case .weather: WeatherPanel(w: center.weather, openSettings: openSettings)
+        case .events: RichEventsPanel(e: center.events)
+        case .weather: RichWeatherPanel(w: center.weather, openSettings: openSettings)
         case .stats: StatsPanel(s: center.stats)
         case .clock: ClockPanel(c: center.clock)
         case .battery: BatteryPanel(b: center.battery)
@@ -1419,3 +1422,4 @@ struct ClipboardPanel: View {
         }
     }
 }
+

@@ -108,7 +108,8 @@ final class StackPopupController {
 
     /// Opens a widget's popup above its tile.
     func showPanel<V: View>(_ content: V, title: String, size: NSSize, anchor: NSPoint,
-                            screen: NSScreen, look: DockLook, scale: CGFloat = 1, squeezeToFit: Bool = false) {
+                            screen: NSScreen, look: DockLook, scale: CGFloat = 1, squeezeToFit: Bool = false,
+                            skin: PopupSkin = PopupSkin()) {
         hide()
         // Laid out at its normal size, then zoomed, so everything inside grows or shrinks together.
         let shown = NSSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
@@ -116,7 +117,7 @@ final class StackPopupController {
         state.hovered = nil
         state.shown = false
         let view = PopupChrome(state: state, title: title, growFrom: growFrom, look: look,
-                               squeezeToFit: squeezeToFit) { content }
+                               squeezeToFit: squeezeToFit, skin: skin) { content }
             .frame(width: size.width, height: size.height)
             .scaleEffect(scale)
             .frame(width: shown.width, height: shown.height)

@@ -15,13 +15,21 @@ extension AppDelegate {
         ui.$wallpaperTintOn.removeDuplicates().sink { [weak self] on in
             if on { self?.refreshWallpaperColour() }
         }.store(in: &cancellables)
+        // Liquid Glass tinted "From wallpaper" needs the colour too.
+        ui.$liquidTint.removeDuplicates().sink { [weak self] id in
+            if id == "wallpaper" { DispatchQueue.main.async { self?.refreshWallpaperColour() } }
+        }.store(in: &cancellables)
+        ui.$liquidLook.removeDuplicates().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.refreshWallpaperColour() }
+        }.store(in: &cancellables)
         ui.$dockHidden.removeDuplicates().sink { [weak self] hidden in
             if !hidden { self?.refreshWallpaperColour() }
         }.store(in: &cancellables)
     }
 
     func refreshWallpaperColour() {
-        guard ui.wallpaperTintOn, let screen = DockUIState.dockScreen ?? NSScreen.main,
+        let liquidWantsIt = ui.appearance == .realGlass && ui.liquidLook == .tinted && ui.liquidTint == "wallpaper"
+        guard ui.wallpaperTintOn || liquidWantsIt, let screen = DockUIState.dockScreen ?? NSScreen.main,
               let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return }
         let stamp = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
         let key = url.path + "\(stamp.timeIntervalSince1970)"

@@ -15,6 +15,11 @@ final class PresetStore: ObservableObject {
             "position": "bottom", "stackStyle": "grid", "launchAnimation": "bounce", "hideAnimation": "slide",
             "popupAnimation": "spring", "animationSpeed": 1.0, "tilesize": 48.0, "magnification": false,
         ]),
+        ("Liquid Glass", "drop.fill", [
+            "appearance": "realGlass", "liquidLook": "clear", "liquidShine": 0.5, "glassAmount": 0.5,
+            "cornerRoundness": Double(DockUIState.nativeRoundness), "barPadding": 5.0, "iconSpacing": 0.0,
+            "indicator": "dot", "markColour": "auto",
+        ]),
         ("Clear Glass", "drop", [
             "appearance": "clearLiquid", "cornerRoundness": 0.34, "glassAmount": 0.3, "barPadding": 5.0,
             "iconSpacing": 2.0, "indicator": "line", "markColour": "white", "launchAnimation": "pulse",
@@ -64,6 +69,9 @@ final class PresetStore: ObservableObject {
             "showLabels": ui.showLabels, "magnifyRange": ui.magnifyRange, "magnifySpeed": ui.magnifySpeed,
             "tilesize": Double(model.tileSize), "largesize": Double(model.largeSize),
             "magnification": model.magnification,
+            // Liquid Glass choices.
+            "liquidLook": ui.liquidLook.rawValue, "liquidTint": ui.liquidTint,
+            "liquidTintStrength": ui.liquidTintStrength, "liquidShine": ui.liquidShine,
             // Animated background.
             "animatedBgOn": ui.animatedBgOn, "bgMotion": ui.bgMotion.rawValue, "bgPalette": ui.bgPalette.rawValue,
             "bgSpeed": ui.bgSpeed, "bgStrength": ui.bgStrength,
@@ -122,6 +130,10 @@ final class PresetStore: ObservableObject {
             if let s = str("bgPalette").flatMap(BackgroundPalette.init(rawValue:)) { ui.bgPalette = s }
             if let n = num("bgSpeed") { ui.bgSpeed = n }
             if let n = num("bgStrength") { ui.bgStrength = n }
+            if let s = str("liquidLook").flatMap(LiquidLook.init(rawValue:)) { ui.liquidLook = s }
+            if let s = str("liquidTint") { ui.liquidTint = s }
+            if let n = num("liquidTintStrength") { ui.liquidTintStrength = n }
+            if let n = num("liquidShine") { ui.liquidShine = n }
 
             if let l = list("widgets") { widgets.enabled = l.compactMap(WidgetKind.init(rawValue:)) }
             if let l = list("wideWidgets") { widgets.wide = Set(l.compactMap(WidgetKind.init(rawValue:))) }

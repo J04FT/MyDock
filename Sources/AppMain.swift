@@ -19,6 +19,14 @@ enum MyDockMain {
 final class DockPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    // Lively glass (the trick from MyNotch): macOS only draws Liquid Glass at its best in the
+    // focused window. The dock must never take focus (it would steal your typing), so instead
+    // it just reports that it looks focused. Turn off in Settings > Appearance > Dock glass.
+    static var livelyGlass: Bool { UserDefaults.standard.object(forKey: "livelyGlass") as? Bool ?? true }
+    override var isKeyWindow: Bool { DockPanel.livelyGlass ? true : super.isKeyWindow }
+    @objc func _hasActiveAppearance() -> Bool { DockPanel.livelyGlass ? true : super.isKeyWindow }
+    @objc func _hasKeyAppearance() -> Bool { DockPanel.livelyGlass ? true : super.isKeyWindow }
 }
 
 /// Lets the first click on an icon work straight away.
@@ -32,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     static let displayVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
     /// The build number. Goes up by one with every update, so the updater and backups
     /// can tell builds apart. Keep it the same as CFBundleVersion in Info.plist.
-    static let version = 112
+    static let version = 114
     /// "1.0 (build 111)", for the About page and update messages.
     static var versionText: String { "\(displayVersion) (build \(version))" }
 
@@ -132,7 +140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         ui.$liveIconsOn.removeDuplicates().sink { on in LiveIcons.shared.setEnabled(on) }.store(in: &cancellables)
         ui.$keyboardOn.removeDuplicates().sink { on in KeyboardControl.shared.setEnabled(on) }.store(in: &cancellables)
         // Icon packs (IconPacks.swift): redraw the dock when a picture changes.
-        IconPacks.shared.onChange = { [weak self] in self?.model.objectWillChange.send() }
+        IconPacks.shared.onChange = { [weak self] in IconStyler.shared.clearCache(); self?.model.objectWillChange.send() }
+        IconStyler.shared.onChange = { [weak self] in self?.model.objectWillChange.send() }
         IconPacks.shared.onTurnOn = { [weak self] in self?.ui.iconPacksOn = true }
         ui.$iconPacksOn.removeDuplicates().sink { on in IconPacks.shared.on = on }.store(in: &cancellables)
         _ = SoundEffects.shared   // starts listening for apps quitting (only plays if Sounds is on)
@@ -416,7 +425,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
 
     /// Puts every MyDock setting back to how it started (not your apps or collections).
     func resetAllSettings() {
-        setAppearance(.native)
+        setAppearance(.realGlass)
         ui.resetAppearance()
         ui.resetBehaviour()
         resetDockSize()
@@ -678,7 +687,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             case .right: outside = p.x < panel.frame.maxX - reach
             }
             // A scroll or middle-click on an icon counts as using the dock, so it stays up.
-            let justGestured = Date().timeIntervalSince(GestureMonitors.shared.lastAction) < 2.0
+            let justGestured = Date().timeIntervalSince(GestureMonitors.shared.lastAction) < 0.3
             let away = outside && !justGestured && !ui.hovering && ui.openStack == nil && !previews.model.mouseInside
             if away {
                 if awaySince == nil {
@@ -791,7 +800,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             stackPopup.showPanel(WidgetPanel(kind: kind, center: widgets, openSettings: openPage,
                                              close: { [weak self] in self?.ui.openStack = nil }),
                                  title: kind.title, size: widgetPanelSize(kind), anchor: anchor,
-                                 screen: screen, look: ui.look, scale: CGFloat(PopupSizes.shared.scale(kind)), squeezeToFit: true)
+                                 screen: screen, look: ui.look, scale: CGFloat(PopupSizes.shared.scale(kind)), squeezeToFit: true,
+                                 skin: PopupStyles.shared.skin(for: kind))
         } else if let c = model.collection(withDockID: id) {
             let item = DockItem(id: id, url: URL(fileURLWithPath: "/"), name: c.name, bundleID: nil, kind: .collection)
             let apps = model.apps(in: item)

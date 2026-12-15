@@ -20,10 +20,13 @@ Every extra has its own switch in **Settings > Features**, so you only get what 
 - Keeps the Apple Dock from popping up in full-screen apps and games.
 
 **Make it yours**
-- 12 looks: Apple Dock, Clear Liquid Glass, Frosted Glass, Neon, Gradient, Outline and more.
+- Liquid Glass (the standard look): Apple's clear Liquid Glass, the same glass as MyNotch. Make it **Clear**, **Tinted** (pick a colour, your wallpaper's colour or your own) or **Frosted**, and set how bright its edge shines. "Lively glass" draws it at full strength.
+- 12 more looks: Apple Dock, Clear Liquid Glass, Frosted Glass, Neon, Gradient, Outline and more.
 - Sliders for glass (clear to solid), corner roundness, icon spacing and size.
+- Size & Magnification plays a moving preview of your own apps growing under the pointer, so you can see each change as you make it.
 - Colour tint: a wash of colour from your wallpaper, or one you pick.
 - Animated background: a gentle shimmer, flowing colours or a drifting glow behind the icons.
+- App icon styles: make every icon in the dock **Mono**, **Tinted** (in a colour you pick), **Clear** or **Dim**, made from each app's own icon. Right-click an app > MyDock > Keep Normal Icon to leave it alone.
 - Icon packs: swap any app's icon for your own picture, one at a time or a whole folder at once. Only MyDock changes; the real apps don't.
 - Running-app marks: dots, lines or glows, in any colour.
 - Opening, hiding and popup animations, including Jelly, Spin and Glow.
@@ -53,7 +56,10 @@ Every extra has its own switch in **Settings > Features**, so you only get what 
 **Handy extras**
 - Window previews: point at an open app to see its windows. Click one to jump to it, or close, minimise or full-screen it.
 - Drop Box: hold a file over Finder in the dock and a little shelf pops up. Park files there and drag them out later.
-- Widgets: Now Playing (Spotify or Music), Timer and Stopwatch, Up Next (your calendar), Weather, System stats, Clock, Battery, Today, Quick Actions and Clipboard. Each popup can be customised and resized.
+- Widgets: Now Playing (Spotify or Music), Timer and Stopwatch, Up Next (your calendar), Weather, System stats, Clock, Battery, Today, Quick Actions and Clipboard. Each one has its own design (Classic, Line art, Bold, Minimal, Ring, Glass or Poster), and its popup can be customised and resized.
+- Rich popups: Now Playing shows the album art, a song scrubber you can click, and big play buttons. Up Next lists your events by Today, Tomorrow and date. Weather shows "feels like", the next few hours, air quality, humidity and the days ahead.
+- Popup styles: each widget's popup can match the widget's design, or be Styled (solid dark), Glass, Line art, Bold, Poster or Minimal. You can also use one style for them all.
+- Widget clicks: choose what clicking each widget does, like Play/Pause or Next song for music, Start/Pause for the timer, opening its app, or nothing. Right-click > Open always opens the popup.
 - Live icons: the Clock app shows the real time, and Downloads shows a progress bar.
 - Drag highlight: drag a file over the dock and the apps that can open it light up.
 - Island popups: a black pill at the top of the screen for music, timers and charging (off to start with).
@@ -129,7 +135,7 @@ MyDock only asks when it needs something, and everything stays on your Mac.
 
 MyDock has no accounts, no tracking and no analytics. Your settings stay on your Mac.
 It only goes online for two widgets, and only if you turn them on:
-the Weather widget sends the town you type to [Open-Meteo](https://open-meteo.com) (a free weather service),
+the Weather widget sends the town you type to [Open-Meteo](https://open-meteo.com) (a free weather service), then asks it for that town's weather and air quality,
 and Now Playing downloads the album cover Spotify gives it for the song that's playing.
 
 ## Made by

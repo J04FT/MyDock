@@ -273,12 +273,30 @@ final class DockModel: ObservableObject {
 
     /// Reads the badges macOS shows on the Apple Dock (it keeps them even while hidden).
     /// Uses the Accessibility permission MyDock already has.
+    private let badgeQueue = DispatchQueue(label: "mydock.badges", qos: .utility)
+    private var badgeRunning = false
+
+    /// Reading badges asks the Apple Dock for every icon's label, which can take most of a
+    /// second. It runs off the main thread so the dock never freezes while it waits.
     func refreshBadges() {
-        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return }
+        guard !badgeRunning else { return }
+        badgeRunning = true
+        badgeQueue.async { [weak self] in
+            let found = DockModel.readBadges()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.badgeRunning = false
+                if let found, found != self.badges { self.badges = found }
+            }
+        }
+    }
+
+    private static func readBadges() -> [String: String]? {
+        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return nil }
         let app = AXUIElementCreateApplication(dock.processIdentifier)
         var lists: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXChildrenAttribute as CFString, &lists) == .success,
-              let lists = lists as? [AXUIElement] else { return }
+              let lists = lists as? [AXUIElement] else { return nil }
         var found: [String: String] = [:]
         for list in lists {
             var children: CFTypeRef?
@@ -301,7 +319,7 @@ final class DockModel: ObservableObject {
                 }
             }
         }
-        if found != badges { badges = found }
+        return found
     }
 
     // MARK: Keeping and removing apps (MyDock only)
@@ -551,7 +569,17 @@ final class DockModel: ObservableObject {
 
     // MARK: Icons
 
+    /// The icon as the dock shows it: in the icon style picked in Appearance (IconStyles.swift).
     func icon(for item: DockItem) -> NSImage {
+        let base = baseIcon(for: item)
+        let key = item.url.isFileURL ? item.url.path : item.id
+        let packed = IconPacks.shared.hasCustom(item) ? "-own" : ""
+        let trash = item.kind == .trash ? (trashFull ? "-full" : "-empty") : ""
+        return IconStyler.shared.apply(to: base, key: key + packed + trash, path: key)
+    }
+
+    /// The icon before any icon style.
+    func baseIcon(for item: DockItem) -> NSImage {
         // Your own picture for this app, from an icon pack (IconPacks.swift).
         if let custom = IconPacks.shared.icon(for: item) { return custom }
         if item.kind == .trash {

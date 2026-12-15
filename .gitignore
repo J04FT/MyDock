@@ -33,3 +33,37 @@ uploads/
 .vscode/
 .idea/
 *.xcuserstate
+Backups/
+
+# Passwords, keys and sign-ins: never upload
+.env
+.env.*
+*.pfx
+*.p8
+*.keychain
+*.keychain-db
+*.mobileprovision
+*.provisionprofile
+*.csr
+*.jks
+*.pem.*
+secrets.*
+credentials*
+client_secret*
+*token*.json
+
+# Xcode and build leftovers
+DerivedData/
+xcuserdata/
+.swiftpm/
+.build/
+*.dSYM/
+*.swp
+*~
+Icon?
+
+# AI helper folders and notes (can hold paths and chats from your Mac)
+.codex/
+.copilot/
+CLAUDE.md
+AGENTS.md
