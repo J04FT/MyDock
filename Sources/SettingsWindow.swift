@@ -1771,6 +1771,8 @@ struct SettingsView: View {
                     Text("Made by J04FT").font(.headline)
                     Link("github.com/J04FT", destination: URL(string: "https://github.com/J04FT")!)
                         .font(.callout)
+                    Link("Support on Ko-fi", destination: URL(string: "https://ko-fi.com/j04ft")!)
+                        .font(.callout)
                 }
                 .padding(.top, 4)
                 Text("MyDock only changes the Apple Dock's own settings, and puts them back when you quit.")

@@ -2,6 +2,8 @@
 
 **Version 1.0**
 
+☕ **Enjoying MyDock? It's free, and you can [support it on Ko-fi](https://ko-fi.com/j04ft).**
+
 A dock for your Mac that looks and feels like the Apple Dock, but does a lot more.
 It starts with your own Apple Dock's apps, size and magnification, so it feels at home straight away.
 
@@ -140,7 +142,7 @@ and Now Playing downloads the album cover Spotify gives it for the song that's p
 
 ## Made by
 
-MyDock is made by [J04FT](https://github.com/J04FT).
+MyDock is made by [J04FT](https://github.com/J04FT). If you like it, you can [support it on Ko-fi](https://ko-fi.com/j04ft).
 
 ## Licence
 
