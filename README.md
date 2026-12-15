@@ -4,6 +4,8 @@
 
 ☕ **Enjoying MyDock? It's free, and you can [support it on Ko-fi](https://ko-fi.com/j04ft).**
 
+💬 **Questions, ideas or want to show your setup? [Join the MyDock Discord](https://discord.gg/DHzJ6eA7z5).**
+
 A dock for your Mac that looks and feels like the Apple Dock, but does a lot more.
 It starts with your own Apple Dock's apps, size and magnification, so it feels at home straight away.
 
