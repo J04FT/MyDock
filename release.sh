@@ -33,4 +33,16 @@ codesign --force --sign - "$APP"
 
 ZIP="$OUT/MyDock-$VERSION.zip"
 ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
-echo "Done: $ZIP"
+
+# A disk image with an Applications shortcut to drag onto (like MyNotch's)
+DMGDIR="$OUT/dmg"
+mkdir -p "$DMGDIR"
+cp -R "$APP" "$DMGDIR/"
+ln -s /Applications "$DMGDIR/Applications"
+hdiutil create -volname "MyDock" -srcfolder "$DMGDIR" -ov -format UDZO "$OUT/MyDock-$VERSION.dmg" >/dev/null
+rm -rf "$DMGDIR"
+
+echo "Done:"
+echo "  $ZIP"
+echo "  $OUT/MyDock-$VERSION.dmg"
+echo "Upload both to a new Release on GitHub (Releases > Draft a new release)."

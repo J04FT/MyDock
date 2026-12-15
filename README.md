@@ -91,16 +91,16 @@ It means the permissions you give MyDock stay switched on after updates.
 If the certificate can't be made, MyDock is still signed the simple way and works fine,
 but macOS may ask for permissions again after an update.
 
-### Installing the prebuilt app (zip)
+### Installing the prebuilt app (dmg or zip)
 
-Anyone with the code can make a zip to share by running `bash release.sh` (it ends up in `build/release/`).
+Download `MyDock-1.0.dmg` (or the zip) from **Releases** on this page. Anyone with the code can make both by running `bash release.sh` (they end up in `build/release/`).
 
-1. Unzip it and drag **MyDock** into your Applications folder.
+1. Open the dmg (or unzip the zip) and drag **MyDock** into your Applications folder.
 2. Open it. MyDock isn't from the App Store or signed with a paid Apple developer account,
    so macOS will block it the first time. Go to **System Settings > Privacy & Security**,
    scroll down, and click **Open Anyway** next to MyDock. You only need to do this once.
 
-The Check for Updates button needs the source folder, so with the zip you update by getting a newer zip.
+With the dmg or zip, Settings > General > Updates has a button that opens Releases, where you download the newer version.
 
 ### Updating
 
@@ -141,3 +141,7 @@ and Now Playing downloads the album cover Spotify gives it for the song that's p
 ## Made by
 
 MyDock is made by [J04FT](https://github.com/J04FT).
+
+## Licence
+
+MIT. You can use, change and share MyDock, as long as you keep the copyright notice. See [LICENSE](LICENSE).
