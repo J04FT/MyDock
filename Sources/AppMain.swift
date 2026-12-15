@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     static let displayVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
     /// The build number. Goes up by one with every update, so the updater and backups
     /// can tell builds apart. Keep it the same as CFBundleVersion in Info.plist.
-    static let version = 114
+    static let version = 115
     /// "1.0 (build 111)", for the About page and update messages.
     static var versionText: String { "\(displayVersion) (build \(version))" }
 

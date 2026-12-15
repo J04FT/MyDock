@@ -101,70 +101,95 @@ final class PresetStore: ObservableObject {
         return v
     }
 
+    /// True while a preset is being applied, so a quick second click can't pile on top.
+    private static var applying = false
+
     /// Switches the dock to a preset. Anything the preset doesn't mention stays as it is.
+    /// Done in steps (look first, then layout, then the heavy reload) so the dock never
+    /// redraws everything at once, and numbers are range-checked so an old or odd preset
+    /// can't leave the dock tiny, huge or frozen.
     static func apply(_ v: [String: Any], ui: DockUIState, widgets: WidgetCenter, app: AppDelegate) {
-        func num(_ k: String) -> Double? { (v[k] as? NSNumber)?.doubleValue }
+        guard !applying else { return }
+        applying = true
+
+        func num(_ k: String, _ range: ClosedRange<Double>? = nil) -> Double? {
+            guard let d = (v[k] as? NSNumber)?.doubleValue, d.isFinite else { return nil }
+            return range.map { min(max(d, $0.lowerBound), $0.upperBound) } ?? d
+        }
         func str(_ k: String) -> String? { v[k] as? String }
         func list(_ k: String) -> [String]? { v[k] as? [String] }
 
-        withAnimation(.easeInOut(duration: 0.3)) {
-            if let a = str("appearance").flatMap(DockAppearance.init(rawValue:)) { ui.appearance = a }
-            if let n = num("cornerRoundness") { ui.cornerRoundness = CGFloat(n) }
-            if let n = num("glassAmount") { ui.glassAmount = CGFloat(n) }
-            if let n = num("shineEdges"), let s = ShineEdges(rawValue: Int(n)) { ui.shineEdges = s }
-            if let n = num("barPadding") { ui.barPadding = CGFloat(n) }
-            if let n = num("iconSpacing") { ui.iconSpacing = CGFloat(n) }
-            if let s = str("indicator").flatMap(IndicatorStyle.init(rawValue:)) { ui.indicator = s }
-            if let s = str("markColour").flatMap(MarkColour.init(rawValue:)) { ui.markColour = s }
-            if let s = str("position").flatMap(DockPosition.init(rawValue:)) { ui.position = s }
-            if let s = str("stackStyle").flatMap(StackStyle.init(rawValue:)) { ui.stackStyle = s }
-            if let s = str("launchAnimation").flatMap(LaunchAnimation.init(rawValue:)) { ui.launchAnimation = s }
-            if let s = str("hideAnimation").flatMap(HideAnimation.init(rawValue:)) { ui.hideAnimation = s }
-            if let s = str("popupAnimation").flatMap(PopupAnimation.init(rawValue:)) { ui.popupAnimation = s }
-            if let n = num("animationSpeed") { ui.animationSpeed = n }
-            if let b = v["showLabels"] as? Bool { ui.showLabels = b }
-            if let n = num("magnifyRange") { ui.magnifyRange = n }
-            if let n = num("magnifySpeed") { ui.magnifySpeed = n }
-            if let b = v["animatedBgOn"] as? Bool { ui.animatedBgOn = b }
-            if let s = str("bgMotion").flatMap(BackgroundMotion.init(rawValue:)) { ui.bgMotion = s }
-            if let s = str("bgPalette").flatMap(BackgroundPalette.init(rawValue:)) { ui.bgPalette = s }
-            if let n = num("bgSpeed") { ui.bgSpeed = n }
-            if let n = num("bgStrength") { ui.bgStrength = n }
-            if let s = str("liquidLook").flatMap(LiquidLook.init(rawValue:)) { ui.liquidLook = s }
-            if let s = str("liquidTint") { ui.liquidTint = s }
-            if let n = num("liquidTintStrength") { ui.liquidTintStrength = n }
-            if let n = num("liquidShine") { ui.liquidShine = n }
+        // Step 1: the look, with no animation (animating between two glass types is what flickers).
+        if let a = str("appearance").flatMap(DockAppearance.init(rawValue:)), a != ui.appearance { ui.appearance = a }
+        if let s = str("liquidLook").flatMap(LiquidLook.init(rawValue:)), s != ui.liquidLook { ui.liquidLook = s }
+        if let s = str("liquidTint"), s != ui.liquidTint { ui.liquidTint = s }
+        if let n = num("liquidTintStrength", 0...1) { ui.liquidTintStrength = n }
+        if let n = num("liquidShine", 0...1) { ui.liquidShine = n }
+        if let b = v["animatedBgOn"] as? Bool, b != ui.animatedBgOn { ui.animatedBgOn = b }
+        if let s = str("bgMotion").flatMap(BackgroundMotion.init(rawValue:)) { ui.bgMotion = s }
+        if let s = str("bgPalette").flatMap(BackgroundPalette.init(rawValue:)) { ui.bgPalette = s }
+        if let n = num("bgSpeed", 0...10) { ui.bgSpeed = n }
+        if let n = num("bgStrength", 0...1) { ui.bgStrength = n }
 
-            if let l = list("widgets") { widgets.enabled = l.compactMap(WidgetKind.init(rawValue:)) }
-            if let l = list("wideWidgets") { widgets.wide = Set(l.compactMap(WidgetKind.init(rawValue:))) }
-            if let s = str("widgetTheme").flatMap(WidgetTheme.init(rawValue:)) { widgets.theme = s }
-            if let d = v["widgetAnchors"] as? [String: String] { widgets.anchors = d }
-            if let l = list("dockItemOrder") { widgets.itemOrder = l }
-            if let l = list("dockDividers") { widgets.dividers = l }
-            if let l = list("dockFloatOrder") { widgets.floatOrder = l }
-        }
-        // Your own presets also bring back the apps, folders and collections you had.
-        if v["full"] as? Bool == true {
-            let d = UserDefaults.standard
-            for key in fullKeys {
-                if let value = v[key] { d.set(value, forKey: key) } else { d.removeObject(forKey: key) }
+        // Step 2: shapes, spacing and behaviour, on the next turn of the run loop.
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                if let n = num("cornerRoundness", 0...1) { ui.cornerRoundness = CGFloat(n) }
+                if let n = num("glassAmount", 0...1) { ui.glassAmount = CGFloat(n) }
+                if let n = num("shineEdges"), let s = ShineEdges(rawValue: Int(n)) { ui.shineEdges = s }
+                if let n = num("barPadding", 0...40) { ui.barPadding = CGFloat(n) }
+                if let n = num("iconSpacing", 0...40) { ui.iconSpacing = CGFloat(n) }
+                if let s = str("indicator").flatMap(IndicatorStyle.init(rawValue:)) { ui.indicator = s }
+                if let s = str("markColour").flatMap(MarkColour.init(rawValue:)) { ui.markColour = s }
+                if let s = str("position").flatMap(DockPosition.init(rawValue:)) { ui.position = s }
+                if let s = str("stackStyle").flatMap(StackStyle.init(rawValue:)) { ui.stackStyle = s }
+                if let s = str("launchAnimation").flatMap(LaunchAnimation.init(rawValue:)) { ui.launchAnimation = s }
+                if let s = str("hideAnimation").flatMap(HideAnimation.init(rawValue:)) { ui.hideAnimation = s }
+                if let s = str("popupAnimation").flatMap(PopupAnimation.init(rawValue:)) { ui.popupAnimation = s }
+                if let n = num("animationSpeed", 0.1...5) { ui.animationSpeed = n }
+                if let b = v["showLabels"] as? Bool { ui.showLabels = b }
+                if let n = num("magnifyRange", 0...20) { ui.magnifyRange = n }
+                if let n = num("magnifySpeed", 0...20) { ui.magnifySpeed = n }
             }
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+        }
+
+        // Step 3: widgets and order, a moment later.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                if let l = list("widgets") { widgets.enabled = l.compactMap(WidgetKind.init(rawValue:)) }
+                if let l = list("wideWidgets") { widgets.wide = Set(l.compactMap(WidgetKind.init(rawValue:))) }
+                if let s = str("widgetTheme").flatMap(WidgetTheme.init(rawValue:)) { widgets.theme = s }
+                if let d = v["widgetAnchors"] as? [String: String] { widgets.anchors = d }
+                if let l = list("dockItemOrder") { widgets.itemOrder = l }
+                if let l = list("dockDividers") { widgets.dividers = l }
+                if let l = list("dockFloatOrder") { widgets.floatOrder = l }
+            }
+        }
+
+        // Step 4: your own presets also bring back apps, folders and collections (the heavy part).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            if v["full"] as? Bool == true {
+                let d = UserDefaults.standard
+                for key in fullKeys {
+                    if let value = v[key] { d.set(value, forKey: key) } else { d.removeObject(forKey: key) }
+                }
                 if let b = v["showRecents"] as? Bool { ui.showRecents = b }
                 if let b = v["windowPreviews"] as? Bool { ui.windowPreviews = b }
-                if let n = num("previewScale") { ui.previewScale = n }
-                if let n = num("previewDelay") { ui.previewDelay = n }
+                if let n = num("previewScale", 0.1...5) { ui.previewScale = n }
+                if let n = num("previewDelay", 0...5) { ui.previewDelay = n }
                 if let b = v["previewTitles"] as? Bool { ui.previewTitles = b }
                 if let b = v["previewButtons"] as? Bool { ui.previewButtons = b }
+                ui.openStack = nil
                 app.model.collections = DockModel.loadCollections()
                 app.model.reload()
             }
-            ui.openStack = nil
+            // Size and magnification belong to the Apple Dock's settings.
+            if let n = num("tilesize", 16...128) { app.setDockSetting("tilesize", NSNumber(value: n)) }
+            if let n = num("largesize", 16...128) { app.setDockSetting("largesize", NSNumber(value: n)) }
+            if let b = v["magnification"] as? Bool { app.setDockSetting("magnification", NSNumber(value: b)) }
+            app.updateAppearanceItems()
+            applying = false
         }
-        // Size and magnification belong to the Apple Dock's settings.
-        if let n = num("tilesize") { app.setDockSetting("tilesize", NSNumber(value: n)) }
-        if let n = num("largesize") { app.setDockSetting("largesize", NSNumber(value: n)) }
-        if let b = v["magnification"] as? Bool { app.setDockSetting("magnification", NSNumber(value: b)) }
     }
 }
 
